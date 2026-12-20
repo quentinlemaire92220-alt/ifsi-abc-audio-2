@@ -1,0 +1,45 @@
+name: Publier les vocaux IFSI ABC
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: github-pages
+    steps:
+      - name: Récupérer les quatre dossiers audio publics
+        uses: actions/checkout@v4
+        with:
+          repository: quentinlemaire92220-alt/ifsi-abc-revisions
+          ref: b54ce8bb9080bf7fa06d57ae756322e1a2d04185
+          persist-credentials: false
+          path: source
+          sparse-checkout: |
+            assets/audio/determinants-sante-20261105
+            assets/audio/offre-soins-20261106
+            assets/audio/prevention-infectieux-20261102
+            assets/audio/v8410
+      - name: Préparer les 49 copies exactes
+        shell: bash
+        run: |
+          mkdir -p site/assets/audio
+          for folder in determinants-sante-20261105 offre-soins-20261106 prevention-infectieux-20261102 v8410; do
+            mkdir -p "site/assets/audio/$folder"
+            cp "source/assets/audio/$folder/"*.mp3 "site/assets/audio/$folder/"
+          done
+          test "$(find site -type f | wc -l)" -eq 49
+          test "$(find site -type f -printf '%s\n' | awk '{sum += $1} END {print sum}')" -eq 247007963
+          printf '%s\n' '<!doctype html><html lang="fr"><meta charset="utf-8"><title>Vocaux IFSI ABC</title><a href="/ifsi-abc-revisions/">IFSI ABC Révisions</a></html>' > site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
